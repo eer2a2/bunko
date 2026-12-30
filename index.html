@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Litera</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0d12">
+<meta name="apple-mobile-web-app-title" content="Litera">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:flex-end;background:#0b0d12 url(kapak.jpg) 50% 40%/cover no-repeat;color:#fff;font:17px/1.5 system-ui,sans-serif}
+main{padding:120px 24px calc(28px + env(safe-area-inset-bottom));text-align:center;background:linear-gradient(transparent,rgba(8,10,14,.94) 45%)}
+a,button{display:block;width:100%;max-width:380px;margin:0 auto 12px;min-height:54px;padding:13px 20px;border-radius:14px;font:600 18px/1.5 system-ui,sans-serif;text-decoration:none;cursor:pointer}
+a{background:#e9b765;color:#1d1304;border:0}
+button{background:rgba(20,24,32,.8);color:#fff;border:1px solid #e9b765}
+p{max-width:420px;margin:0 auto;color:#e6dfd2;font-size:16px}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <a id="ac" href="https://claude.ai/artifact/Xh5Gr3LWw7McCqJ3Qd4fnG">Litera'yı aç</a>
+  <button id="ekle" hidden>Ana ekrana ekle</button>
+  <p id="not">Ana ekrana eklemek için tarayıcı menüsünden <b>Ana ekrana ekle</b>'ye dokun.</p>
+</main>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  // opened from the home-screen icon: go straight to the app, once per launch
+  const ana = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (ana) {
+    $('not').hidden = true;
+    let gitti = false;
+    try { gitti = sessionStorage.getItem('gitti') === '1'; sessionStorage.setItem('gitti', '1'); } catch (e) {}
+    if (!gitti) setTimeout(() => { location.href = $('ac').href; }, 500);
+  }
+  let istek = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); istek = e; $('ekle').hidden = false; $('not').hidden = true; });
+  $('ekle').addEventListener('click', async () => { if (!istek) return; istek.prompt(); await istek.userChoice; istek = null; $('ekle').hidden = true; });
+  addEventListener('appinstalled', () => { $('not').hidden = false; $('not').textContent = 'Litera ana ekranına eklendi.'; });
+}
+</script>
+</body>
+</html>
