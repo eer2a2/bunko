@@ -8,11 +8,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Litera">
+<meta name="apple-mobile-web-app-title" content="Bunko">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-192.png">
-<title>Litera</title>
+<link rel="apple-touch-icon" href="bunko-180.png">
+<link rel="icon" href="bunko-192.png">
+<title>Bunko</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Playfair+Display:wght@800&family=Cormorant+Garamond:wght@700&family=DM+Serif+Display&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -55,7 +55,7 @@ button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px
   <div class="wrap">
     <div class="hgrid">
       <div>
-        <h1 class="marka"><svg viewBox="0 0 64 44" aria-hidden="true"><path d="M32 41C25 33 15 31 3 33V8M32 41C39 33 49 31 61 33V8M32 38V14C27 6 18 3 8 3V27C18 27 27 30 32 38ZM32 38C37 30 46 27 56 27V3C46 3 37 6 32 14" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/></svg>Litera</h1>
+        <h1 class="marka"><svg viewBox="0 0 64 56" aria-hidden="true"><circle cx="41" cy="20" r="10.5" fill="#d42a26"/><path d="M24 33L37.5 23.500Q40.500 21.500 43.500 23.500L58 33Q48 30.500 41 30.500Q33 30.500 24 33Z" fill="#fff4e4"/><path d="M6 43A27 27 0 0 1 32 3C46 3 58 13 60 29" fill="none" stroke="#e9b765" stroke-width="4" stroke-linecap="round"/><path d="M4 50Q18 40 32 52Q46 40 60 50Q46 46 32 56Q18 46 4 50ZM9 42Q21 34 32 47Q43 34 55 42Q43 40 32 51Q21 40 9 42Z" fill="#e9b765"/></svg>Bunko</h1>
         <div class="stats" id="stats"></div>
       </div>
       <div>
@@ -426,7 +426,7 @@ body.hasplayer .lib{padding-bottom:120px}body.hasplayer .sheet{padding-bottom:90
 /* Okuma Odam: photos live in the reader's own private documents, never in this page */
 .odabtn{width:100%;min-height:64px;margin:0 0 16px;background:#14202b;color:#ffe2ad;font-size:18px;display:flex;align-items:center;justify-content:center;gap:10px}
 .odabtn[hidden]{display:none}.odabtn svg{width:24px;height:24px}
-.marka{display:flex;align-items:center;gap:.34em}.marka svg{height:.82em;width:auto;flex:none;color:#e9b765}
+.marka{display:flex;align-items:center;gap:.34em}.marka svg{height:1.25em;width:auto;flex:none}
 #oda{position:fixed;inset:0;z-index:18;background:#04070b;color:#fff;overflow:hidden;user-select:none;-webkit-user-select:none}
 #oda[hidden]{display:none}
 #osahne{position:absolute;left:0;top:0;width:1600px;height:1000px;transform-origin:0 0}
@@ -522,9 +522,9 @@ a.lnk{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;bord
 .cadd{display:flex;gap:14px;align-items:center}.cadd img{width:56px;aspect-ratio:2/3;object-fit:cover;border-radius:3px 8px 8px 3px}
 </style>
 <script>
-/* Litera on its own: records and cover pictures live in this device's IndexedDB,
+/* Bunko on its own: records and cover pictures live in this device's IndexedDB,
    behind the same small interface the app already speaks (db, user, assets). */
-window.LiteraDB=(()=>{
+window.BunkoDB=(()=>{
   const docs=new Map(),urls=new Map(),blobs=new Map(),subs=new Set(),PRE='data/users/yerel/lists/';
   const cut=p=>p.startsWith(PRE)?p.slice(PRE.length):p,clone=x=>JSON.parse(JSON.stringify(x));
   let D=null;
@@ -554,8 +554,8 @@ window.LiteraDB=(()=>{
     url:c=>c&&c.startsWith('/_blob/')?urls.get(c.slice(7))||'':c||'',
     count:()=>({kitap:[...docs.keys()].filter(k=>k.startsWith('books/')).length,kapak:blobs.size}),
     export(){const o={tur:'litera-yedek',surum:1,tarih:new Date().toISOString(),docs:Object.fromEntries(docs),blobs:{}};for(const [k,v] of blobs)o.blobs[k]={type:v.type,b64:b64(v.buf)};return JSON.stringify(o)},
-    parse(t){let o;try{o=JSON.parse(t)}catch(e){throw new Error('Bu dosya bir Litera yedeği değil.')}
-      if(!o||o.tur!=='litera-yedek'||typeof o.docs!=='object'||!o.docs)throw new Error('Bu dosya bir Litera yedeği değil.');
+    parse(t){let o;try{o=JSON.parse(t)}catch(e){throw new Error('Bu dosya bir Bunko yedeği değil.')}
+      if(!o||o.tur!=='litera-yedek'||typeof o.docs!=='object'||!o.docs)throw new Error('Bu dosya bir Bunko yedeği değil.');
       const d=Object.entries(o.docs).filter(([k,v])=>/^(books|days|meta|detay|oda)\/[\w-]+$/.test(k)&&v&&typeof v==='object');
       const b=Object.entries(o.blobs||{}).filter(([k,v])=>/^[0-9a-f]{32}$/.test(k)&&v&&/^image\/(jpeg|png|webp)$/.test(v.type)).map(([k,v])=>[k,{type:v.type,buf:un64(v.b64)}]);
       const n=d.filter(([k])=>k.startsWith('books/')).length;if(!n)throw new Error('Bu yedekte kitap yok.');return{d,b,n}},
@@ -604,7 +604,7 @@ async function delBook(id){const kp=(books.find(b=>b.id===id)||{}).coverId;if(kp
 if(mode==='db'){try{await db.doc(P+'books/'+id).delete()}catch(e){}}else{books=books.filter(b=>b.id!==id);lsSave();render()}}
 async function savePlan(p){plan=p;if(mode==='db'){try{await db.doc(P+'meta/plan').set(p)}catch(e){}}else lsSave();renderPlan()}
 
-const C=window.LiteraDB;
+const C=window.BunkoDB;
 const tmo=setTimeout(useLocal,10000);
 if(C&&C.use){
   Promise.all([C.use('db'),C.use('user')]).then(async([d,u])=>{
@@ -671,7 +671,7 @@ $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)g
 
 function lum(hex){const n=parseInt(hex.slice(1),16),r=(n>>16)&255,g=(n>>8)&255,b=n&255;return (0.299*r+0.587*g+0.114*b)/255}
 function cover(b,badge){
-  if(b.cover)b={...b,cover:LiteraDB.url(b.cover)};
+  if(b.cover)b={...b,cover:BunkoDB.url(b.cover)};
   const bg=SPINE[hash(norm(b.title)+(b.category||''))%SPINE.length],dark=lum(bg)>0.62;
   const t=b.title||'',lw=Math.max(0,...t.split(/\s+/).map(w=>w.length));let fs=t.length<12?22:t.length<24?18:t.length<40?15:13;if(lw>10)fs=Math.min(fs,Math.max(12,Math.floor(190/lw)));
   const el=h('div',{class:b.cover?'cv':'cv s'+(hash(t)%4),style:`background:${bg};color:${dark?'#1d1a16':'#fff'}`},
@@ -740,7 +740,7 @@ async function shrink(file){
   c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
   return await new Promise(r=>c.toBlob(r,'image/jpeg',.86));
 }
-function needAI(){if(!sample){toast('Bu özellik Claude’daki Litera’da çalışır.');return true}return false}
+function needAI(){if(!sample){toast('Bu özellik Claude’daki Bunko’da çalışır.');return true}return false}
 
 async function handleFiles(files){
   if(!files.length||needAI())return;
@@ -887,7 +887,7 @@ function renderSheet(){
     body=notesBody(b);
   }else if(!I){
     body=busy.has(b.id)?h('div',{class:'loading'},'Özet, yazar bilgisi ve diğer eserler hazırlanıyor…',h('div',{class:'bar'},h('i'))):
-      yokAI('Bu kitabın özeti burada yok. Yeni özetler Claude’daki Litera’da hazırlanır.');
+      yokAI('Bu kitabın özeti burada yok. Yeni özetler Claude’daki Bunko’da hazırlanır.');
   }else if(tab==='hizli'){
     const facts=[[I.sayfa?'~'+I.sayfa:'?','sayfa'],[I.okumaSuresiSaat?'~'+I.okumaSuresiSaat+' sa':'?','okuma süresi'],[I.zorluk||'?','zorluk'],['~5 dk','bu sayfayı okuma']];
     body=h('div',null,
@@ -939,7 +939,7 @@ function confirmDel(b){
 /* comeback plan */
 function renderPlan(){
   const el=$('#planBody');
-  if(!plan){el.replaceChildren(h('div',{class:'pbox'},h('p',{style:'margin-top:0'},'Henüz bir planın yok. Plan Claude’daki Litera’da hazırlanır.'),claudeLink('Claude’daki Litera’yı aç')));return}
+  if(!plan){el.replaceChildren(h('div',{class:'pbox'},h('p',{style:'margin-top:0'},'Henüz bir planın yok. Plan Claude’daki Bunko’da hazırlanır.'),claudeLink('Claude’daki Bunko’yu aç')));return}
   el.replaceChildren(
     h('div',{class:'pbox'},h('h3',null,'Önce bunlarla başla'),h('p',{style:'margin-top:0;color:var(--mute)'},plan.giris||''),h('ol',null,(plan.ilkKitaplar||[]).map(k=>h('li',null,h('b',null,k.baslik),' — ',k.neden)))),
     h('div',{class:'pbox'},h('h3',null,'4 haftalık plan'),h('ul',null,(plan.haftalar||[]).map(w=>h('li',null,h('b',null,w.hafta+'. hafta: '),w.hedef)))),
@@ -1741,7 +1741,7 @@ function detailBody(b){
       h('div',null,
         h('p',{style:'margin-top:0'},`Bu kitap yaklaşık ${pages} sayfa. Geniş özet kitabın yaklaşık %15–20'si kadar olacak: yaklaşık ${w.toLocaleString('tr-TR')} kelime, yani ${eq} kitap sayfası kadar, okuması ${mins} dakika civarı.`),
         ['Roman','Öykü','Şiir'].includes(b.category)?h('div',{class:'tip'},'Edebi eserlerde geniş özet kitabın yerini tutmaz; tanışmak ya da kaldığın yeri tazelemek için kullan.'):null,
-        h('p',null,'Geniş özet Claude’daki Litera’da hazırlanır.'),claudeLink('Claude’daki Litera’yı aç'));
+        h('p',null,'Geniş özet Claude’daki Bunko’da hazırlanır.'),claudeLink('Claude’daki Bunko’yu aç'));
   }
   loadDetail(b);
   const arr=detCache[b.id]||[],done=(D.done||[]).length,st=dstream[b.id];
@@ -2100,7 +2100,7 @@ async function setCover(b){
   catch(e){toast('Kapak eklenemedi'+(e&&e.message?': '+e.message:'')+'.')}
 }
 async function fixCover(b){
-  try{const p=await loadPhoto(LiteraDB.url(b.cover),2000),j=await coverFrom(p,'Kaydet');if(!j)return;await putCover(b.id,j);renderSheet();toast('Kapak kaydedildi.')}
+  try{const p=await loadPhoto(BunkoDB.url(b.cover),2000),j=await coverFrom(p,'Kaydet');if(!j)return;await putCover(b.id,j);renderSheet();toast('Kapak kaydedildi.')}
   catch(e){toast('Kapak açılamadı'+(e&&e.message?': '+e.message:'')+'.')}
 }
 async function saveCovers(){
@@ -2130,9 +2130,9 @@ async function saveCovers(){
 const CLAUDE_URL='https://claude.ai/artifact/Xh5Gr3LWw7McCqJ3Qd4fnG';
 const kurulu=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const claudeLink=t=>h('a',{class:'btn lnk',href:CLAUDE_URL,target:'_blank',rel:'noopener'},t);
-const yokAI=t=>h('div',{class:'loading'},h('p',null,t),claudeLink('Claude’daki Litera’yı aç'));
+const yokAI=t=>h('div',{class:'loading'},h('p',null,t),claudeLink('Claude’daki Bunko’yu aç'));
 async function yedekAl(){
-  const ad='Litera-yedek-'+dkey(new Date())+'.json',f=new File([LiteraDB.export()],ad,{type:'application/json'});
+  const ad='Bunko-yedek-'+dkey(new Date())+'.json',f=new File([BunkoDB.export()],ad,{type:'application/json'});
   try{localStorage.setItem('litera.yedek',String(Date.now()))}catch(e){}
   if(navigator.canShare&&navigator.canShare({files:[f]})&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({files:[f]});renderAyar();return}catch(e){if(e&&e.name==='AbortError')return}}
   const u=URL.createObjectURL(f),a=h('a',{href:u,download:ad});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);renderAyar();
@@ -2140,24 +2140,24 @@ async function yedekAl(){
 const yF=h('input',{type:'file',accept:'.json,application/json',hidden:true});document.body.append(yF);
 yF.addEventListener('change',async()=>{
   const f=yF.files[0];yF.value='';if(!f)return;let y;
-  try{y=LiteraDB.parse(await f.text())}catch(e){toast(e.message);return}
-  const yukle=async()=>{closeModal();toast('Yedek yükleniyor…');try{await LiteraDB.import(y);for(const k in detCache)delete detCache[k];toast(`${y.n} kitap ve ${y.b.length} kapak yüklendi.`);go('raflar')}catch(e){toast('Yedek yüklenemedi: '+(e.message||e.name||''))}};
+  try{y=BunkoDB.parse(await f.text())}catch(e){toast(e.message);return}
+  const yukle=async()=>{closeModal();toast('Yedek yükleniyor…');try{await BunkoDB.import(y);for(const k in detCache)delete detCache[k];toast(`${y.n} kitap ve ${y.b.length} kapak yüklendi.`);go('raflar')}catch(e){toast('Yedek yüklenemedi: '+(e.message||e.name||''))}};
   if(!books.length){yukle();return}
   $('#modal').replaceChildren(h('h3',null,'Yedek yüklensin mi?'),h('p',null,`Bu cihazdaki ${books.length} kitap, notlar ve okuma kayıtları silinir; yerine yedekteki ${y.n} kitap gelir.`),
     h('div',{class:'row'},h('button',{class:'ghost',onclick:closeModal},'Vazgeç'),h('button',{class:'btn',onclick:yukle},'Yedeği yükle')));$('#mov').classList.add('open');
 });
 const yedekSec=()=>yF.click();
 function renderAyar(){
-  const n=LiteraDB.count();let son=0;try{son=+localStorage.getItem('litera.yedek')||0}catch(e){}
+  const n=BunkoDB.count();let son=0;try{son=+localStorage.getItem('litera.yedek')||0}catch(e){}
   $('#ayarBody').replaceChildren(h('h2',null,'Ayarlar'),
     h('div',{class:'pbox'},h('h3',null,'Yedek'),h('p',null,`Bu cihazda ${n.kitap} kitap ve ${n.kapak} kapak var. Kayıtlar yalnızca bu cihazda durur; ara sıra yedek al.`),
       h('p',{class:'sn'},son?'Son yedek: '+new Date(son).toLocaleDateString('tr-TR'):'Bu cihazdan henüz yedek almadın.'),
       h('div',{class:'listen'},h('button',{class:'btn',onclick:yedekAl,disabled:!n.kitap},'Yedek al'),h('button',{class:'ghost',onclick:yedekSec},'Yedek yükle'))),
-    h('div',{class:'pbox'},h('h3',null,'Yapay zekâ özellikleri'),h('p',null,'Yeni özet, sohbet ve plan Claude’daki Litera’da hazırlanır. Orada yaptıkların buraya kendiliğinden gelmez.'),claudeLink('Claude’daki Litera’yı aç')));
+    h('div',{class:'pbox'},h('h3',null,'Yapay zekâ özellikleri'),h('p',null,'Yeni özet, sohbet ve plan Claude’daki Bunko’da hazırlanır. Orada yaptıkların buraya kendiliğinden gelmez.'),claudeLink('Claude’daki Bunko’yu aç')));
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const k=$('#kur');k.hidden=books.length>0||mode==='loading';
-  if(!k.hidden)k.replaceChildren(ios&&!kurulu?h('div',{class:'pbox'},h('h3',null,'Önce ana ekrana ekle'),h('p',null,'Safari’de Paylaş simgesine, sonra “Ana Ekrana Ekle”ye dokun. Yedeğini ana ekrandaki Litera’yı açtıktan sonra yükle; Safari’de yüklersen oraya geçmez.')):
-    h('div',{class:'pbox'},h('h3',null,'Kitaplığını getir'),h('p',null,'Litera yedek dosyanı seç; kitapların, kapakların, özetlerin ve okuma kayıtların yüklensin.'),h('button',{class:'btn',onclick:yedekSec},'Yedek yükle')));
+  if(!k.hidden)k.replaceChildren(ios&&!kurulu?h('div',{class:'pbox'},h('h3',null,'Önce ana ekrana ekle'),h('p',null,'Safari’de Paylaş simgesine, sonra “Ana Ekrana Ekle”ye dokun. Yedeğini ana ekrandaki Bunko’yu açtıktan sonra yükle; Safari’de yüklersen oraya geçmez.')):
+    h('div',{class:'pbox'},h('h3',null,'Kitaplığını getir'),h('p',null,'Bunko yedek dosyanı seç; kitapların, kapakların, özetlerin ve okuma kayıtların yüklensin.'),h('button',{class:'btn',onclick:yedekSec},'Yedek yükle')));
 }
 if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();renderPlan();renderToday();renderYear();
