@@ -8,7 +8,7 @@
   "scope": "./",
   "display": "standalone",
   "background_color": "#07090e",
-  "theme_color": "#0f4c5c",
+  "theme_color": "#07090e",
   "icons": [
     {
       "src": "bunko-192.png",

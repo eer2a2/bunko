@@ -1,5 +1,5 @@
 /* Bunko: opens without a connection, and picks up a new version when there is one */
-const C='litera-2',KABUK=['./','manifest.webmanifest','bunko-180.png','bunko-192.png'];
+const C='litera-3',KABUK=['./','manifest.webmanifest','bunko-180.png','bunko-192.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(KABUK)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('litera-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
