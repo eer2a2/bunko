@@ -133,6 +133,8 @@ body::before{background:#07090e!important}
 #nowCv .cv{padding:12px 8px 8px 14px}#nowCv .ct{font-size:15px!important}
 .now p{margin:4px 0 0;color:var(--mute)}.now .msg{color:var(--ink);font-weight:600;margin:0 0 6px;font-size:15px}
 .now h2{font-size:28px;margin:0}
+.now .kc{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:10px 0 6px;max-width:340px}.now .kc i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#c98a35,#f3c677);transition:width .5s}
+.now .kn{font-weight:600;color:var(--ink);font-size:16px}.now .kt{background:none;border:0;padding:0;min-height:44px;font-size:15px;font-weight:500;color:var(--mute);text-decoration:underline;text-underline-offset:3px;text-align:left}
 .today .big{width:100%;min-height:58px;font-size:19px;margin:18px 0 14px}
 .today .alt{width:100%;margin-top:16px}
 .more{margin-top:18px}.more .in{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:14px}.more .in>div:last-child{flex:1 1 240px}
@@ -168,7 +170,7 @@ body::before{background:#07090e!important}
   <div class="wrap">
     <div class="now solo" id="now">
       <button id="nowCv" aria-label="Kitabı aç"></button>
-      <div><p class="msg" id="tMsg"></p><h2 id="nowT">Bugün</h2><p id="nowS"></p></div>
+      <div><p class="msg" id="tMsg"></p><h2 id="nowT">Bugün</h2><p id="nowS"></p><div id="kalan"></div></div>
     </div>
     <button class="btn big" id="startRead">Devam et</button>
 <button class="odabtn" id="odaGir" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v5M4 15a8 8 0 0 1 16 0zM10 18a2 2 0 0 0 4 0"/></svg>Okuma Odam</button>
@@ -762,8 +764,10 @@ function cover(b,badge){
     badge?h('span',{class:'cb'},badge):null);
   return el;
 }
+/* the count typed in from the reader's own copy wins over the estimate in the summary */
+const topSayfa=b=>+b.total||(b.info&&+b.info.sayfa)||0;
 function card(b,onclick,ready){
-  const pct=b.status==='Okuyorum'&&b.page&&b.info&&b.info.sayfa?Math.min(99,Math.round(b.page/b.info.sayfa*100)):0;
+  const pct=b.status==='Okuyorum'&&b.page&&topSayfa(b)?Math.min(99,Math.round(b.page/topSayfa(b)*100)):0;
   const badge=b.status==='Okudum'?'Okundu':b.status==='Okuyorum'?(pct?'%'+pct:'Okuyor'):null;
   return h('button',{class:'bk2',onclick,'aria-label':b.title+(b.author?', '+b.author:'')},cover(b,badge),
     h('div',{class:'cm'},b.cover?[h('b',null,b.title),h('small',null,b.author||'')]:null,
@@ -1065,14 +1069,37 @@ function renderToday(){
   const cal=[];for(let i=13;i>=0;i--){const k=dkey(dayAgo(i)),m=days[k]?.min||0;cal.push(h('i',{class:(m?(m>=g?'l3':m>=g/2?'l2':'l1'):'')+(i===0?' now':''),title:`${k}: ${m} dk`}))}
   $('#cal').replaceChildren(...cal);
   const cur=books.filter(b=>b.status==='Okuyorum').sort((a,b)=>(b.lastRead||0)-(a.lastRead||0)).slice(0,8);
-  const b=cur[0],load=!books.length&&mode==='loading',tot=b&&b.info&&+b.info.sayfa;
+  const b=cur[0],load=!books.length&&mode==='loading';
   $('#now').classList.toggle('solo',!b);$('#nowCv').replaceChildren(...(b?[cover(b)]:[]));
   $('#nowT').textContent=b?b.title:load?'Kitaplığın yükleniyor…':books.length?'Bugün ne okuyorsun?':'Kitaplığını kur';
-  $('#nowS').textContent=b?(b.page?b.page+'. sayfadasın'+(tot?` · yaklaşık %${Math.min(99,Math.round(b.page/tot*100))}`:''):(b.author||'Yeni başlıyorsun')):load?'':books.length?'Raflarından bir kitap seç ya da öneri iste.':'Yedeğini yükle ya da ilk kitabını ekle.';
-  $('#tMsg').hidden=!b;
+  $('#nowS').textContent=b?(b.page?b.page+'. sayfadasın':(b.author||'Yeni başlıyorsun')):load?'':books.length?'Raflarından bir kitap seç ya da öneri iste.':'Yedeğini yükle ya da ilk kitabını ekle.';
+  $('#tMsg').hidden=!b;$('#kalan').replaceChildren(...(b?kalanEl(b):[]));
   $('#startRead').textContent=b?(b.page?'Devam et':'Okumaya başla'):books.length?'Raflarımdan seç':'İlk kitabını ekle';
   $('#startRead').hidden=load;$('#odaGir').hidden=!(mode==='db');$('#haveTime').hidden=!books.length;
   $('#cont').replaceChildren(...cur.slice(1).map(b=>h('button',{onclick:()=>startSession(b.id)},'Devam et: '+b.title,h('small',null,(b.page?b.page+'. sayfada':'Okuyorum')+(b.author?' · '+b.author:'')))));
+}
+/* ===== Pages left ===== */
+const kalanS=b=>{const t=topSayfa(b);return t?Math.max(0,t-(b.page||0)):null};
+function kalanGun(k){                               // days to the end at the reader's own pace and daily goal
+  let m=0,p=0;for(const d of Object.values(days))if(d.pages>0&&d.min>0){m+=d.min;p+=d.pages}
+  return p>=10?Math.max(1,Math.ceil(k*(m/p)/(settings.goal||15))):0}
+const kalanYazi=b=>{const k=kalanS(b),ya=b.total?'':'yaklaşık ';if(k==null)return '';return k===0?'Son sayfaya geldin!':k<=20?`Az kaldı, son ${ya}${k} sayfa!`:ya?`Yaklaşık ${k} sayfa kaldı`:`${k} sayfa kaldı`};
+function kalanEl(b){
+  const t=topSayfa(b),duz=y=>h('button',{class:'kt',onclick:()=>topSor(b)},y);
+  if(!t)return[duz('Toplam sayfayı yaz, ne kadar kaldığını gör')];
+  const k=kalanS(b),g=k?kalanGun(k):0,y=Math.min(100,Math.round((b.page||0)/t*100));
+  return[h('div',{class:'kc',role:'progressbar','aria-label':'Kitabın okunan kısmı','aria-valuemin':0,'aria-valuemax':100,'aria-valuenow':y},h('i',{style:`width:${y}%`})),
+    h('p',{class:'kn'},kalanYazi(b)),h('p',null,`%${y} bitti`+(g?g===1?' · bugünkü hızınla 1 günde biter':` · bu hızla ${g} günde biter`:'')),
+    duz(b.total?`Toplam ${t} sayfa`:'Kendi kitabının sayfa sayısını yaz')];
+}
+function topSor(b){
+  const i=h('input',{type:'number',id:'topS',inputmode:'numeric',min:'1',max:'9999',value:b.total||'',placeholder:'Örn. 84','aria-label':'Toplam sayfa'}),m=h('p',{class:'sn',role:'status'});
+  $('#modal').replaceChildren(h('h3',null,'Kitap kaç sayfa?'),h('p',{style:'margin:0'},`${b.title}: metnin bittiği son sayfanın numarasını yaz.`),h('div',{class:'edit'},i),m,
+    h('div',{class:'row'},h('button',{class:'ghost',onclick:closeModal},'Vazgeç'),h('button',{class:'btn',onclick:async()=>{
+      const n=parseInt(i.value)||0;if(n<1||n>9999){m.textContent='1 ile 9999 arasında bir sayı yaz.';return}
+      if(n<(b.page||0)){m.textContent=`${b.page}. sayfadasın, toplam bundan az olamaz.`;return}
+      const x=books.find(q=>q.id===b.id)||b;await saveBook({...x,total:n});closeModal();render()}},'Kaydet')));
+  $('#mov').classList.add('open');i.focus();
 }
 $('#goalSel').addEventListener('change',e=>saveSettings({...settings,goal:+e.target.value}));
 const curId=()=>(books.filter(b=>b.status==='Okuyorum').sort((a,b)=>(b.lastRead||0)-(a.lastRead||0))[0]||{}).id;
@@ -1114,20 +1141,21 @@ function finishSession(){
   sess.acc=elapsed();sess.running=false;sessSave();clearInterval(tick);
   const b=books.find(x=>x.id===sess.bookId)||{};const mins=Math.max(1,Math.round(sess.acc/60000));
   const pg=h('input',{type:'number',inputmode:'numeric',min:'0',value:b.page||'',placeholder:'Örn. 48','aria-label':'Sayfa'});
-  const mn=h('input',{type:'number',inputmode:'numeric',min:'1',value:String(mins),'aria-label':'Dakika'});
+  const mn=h('input',{type:'number',inputmode:'numeric',min:'1',value:String(mins),'aria-label':'Dakika'}),tp=h('input',{type:'number',inputmode:'numeric',min:'1',max:'9999',placeholder:'Örn. 84','aria-label':'Toplam sayfa'});
   $('#smodal').replaceChildren(h('h3',null,'Seans bitti'),h('p',{style:'margin:0'},b.title||''),
-    h('div',{class:'edit'},h('label',null,'Kaç dakika okudun?'),mn,h('label',null,'Şu an kaçıncı sayfadasın?'),pg),
+    h('div',{class:'edit'},h('label',null,'Kaç dakika okudun?'),mn,h('label',null,'Şu an kaçıncı sayfadasın?'),pg,...(b.id&&!b.total?[h('label',null,'Kitap toplam kaç sayfa? (isteğe bağlı)'),tp]:[])),
     h('div',{class:'row'},h('button',{class:'ghost',onclick:()=>{sess.running=true;sess.runStart=Date.now();sessSave();if(oOpen)odaDevam();else startSession()}},'Geri dön'),
       h('button',{class:'btn',onclick:async()=>{
         const m=Math.max(0,parseInt(mn.value)||0),p=parseInt(pg.value)||0,k=dkey(new Date());
         const d=days[k]||{date:k,min:0,pages:0,books:[]};
         const gained=b.page&&p>b.page?p-b.page:(!b.page&&p?p:0);
         await saveDay({date:k,min:d.min+m,pages:(d.pages||0)+gained,books:[...new Set([...(d.books||[]),b.id].filter(Boolean))]});
-        if(b.id)await saveBook({...b,page:p||b.page||0,lastRead:Date.now(),status:(b.status==='Okudum'?'Okudum':'Okuyorum')});
+        const tn=parseInt(tp.value)||0,son={...b,...(tn>0&&tn<=9999&&tn>=(p||b.page||0)?{total:tn}:{}),page:p||b.page||0};
+        if(b.id)await saveBook({...son,lastRead:Date.now(),status:(b.status==='Okudum'?'Okudum':'Okuyorum')});
         sess=null;sessSave();
         const t=days[k],g=settings.goal||15;
         $('#smodal').replaceChildren(h('h3',null,t.min>=g?'Hedef tamam!':'Kaydedildi'),
-          h('p',null,`Bugün toplam ${t.min} dakika okudun.`+(streak()>1?` ${streak()} gündür aralıksız okuyorsun.`:' Yarın da okursan serin başlıyor.')),
+          h('p',null,`Bugün toplam ${t.min} dakika okudun.`+(streak()>1?` ${streak()} gündür aralıksız okuyorsun.`:' Yarın da okursan serin başlıyor.')),...(kalanS(son)!=null?[h('p',{style:'font-weight:600'},son.title+': '+kalanYazi(son))]:[]),
           h('div',{class:'row'},
             h('button',{class:'btn',onclick:()=>odaDevam()},'Kapat')));
         render();
@@ -1414,7 +1442,7 @@ function odaUst(){
 }
 function odaSure(){
   const s=$('#osure'),b=oBook();if(!s||!b)return;const m=Math.floor(elapsed()/60000);
-  s.textContent=sess?(m<1?'Okuma başladı':m+' dakikadır okuyorsun'):b.page?b.page+'. sayfada kaldın':(b.author||'');
+  s.textContent=sess?(m<1?'Okuma başladı':m+' dakikadır okuyorsun'):b.page?b.page+'. sayfada kaldın'+(kalanS(b)?` · ${kalanS(b)} sayfa kaldı`:''):(b.author||'');
 }
 function odaAlt(){
   const tog=(t,on,f)=>h('button',{'aria-pressed':String(!!on),onclick:f},t),a=[];
