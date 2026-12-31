@@ -1080,16 +1080,16 @@ function renderToday(){
 }
 /* ===== Pages left ===== */
 const kalanS=b=>{const t=topSayfa(b);return t?Math.max(0,t-(b.page||0)):null};
-function kalanGun(k){                               // days to the end at the reader's own pace and daily goal
-  let m=0,p=0;for(const d of Object.values(days))if(d.pages>0&&d.min>0){m+=d.min;p+=d.pages}
-  return p>=10?Math.max(1,Math.ceil(k*(m/p)/(settings.goal||15))):0}
+function kalanGun(k){                               // days to the end: today's pages, or the average of the last reading days when today is empty or slower
+  const bu=dkey(new Date()),p=days[bu]?.pages||0,L=Object.keys(days).filter(d=>d<bu&&days[d].pages>0).sort().slice(-5),o=L.length?L.reduce((t,d)=>t+days[d].pages,0)/L.length:0;
+  const b=p>0&&p>=o,g=b?p:o;return g>=3?{g:Math.max(1,Math.ceil(k/g)),b}:null}
 const kalanYazi=b=>{const k=kalanS(b),ya=b.total?'':'yaklaşık ';if(k==null)return '';return k===0?'Son sayfaya geldin!':k<=20?`Az kaldı, son ${ya}${k} sayfa!`:ya?`Yaklaşık ${k} sayfa kaldı`:`${k} sayfa kaldı`};
 function kalanEl(b){
   const t=topSayfa(b),duz=y=>h('button',{class:'kt',onclick:()=>topSor(b)},y);
   if(!t)return[duz('Toplam sayfayı yaz, ne kadar kaldığını gör')];
-  const k=kalanS(b),g=k?kalanGun(k):0,y=Math.min(100,Math.round((b.page||0)/t*100));
+  const k=kalanS(b),g=k?kalanGun(k):null,y=Math.min(100,Math.round((b.page||0)/t*100));
   return[h('div',{class:'kc',role:'progressbar','aria-label':'Kitabın okunan kısmı','aria-valuemin':0,'aria-valuemax':100,'aria-valuenow':y},h('i',{style:`width:${y}%`})),
-    h('p',{class:'kn'},kalanYazi(b)),h('p',null,`%${y} bitti`+(g?g===1?' · bugünkü hızınla 1 günde biter':` · bu hızla ${g} günde biter`:'')),
+    h('p',{class:'kn'},kalanYazi(b)),h('p',null,`%${y} bitti`+(g?` · ${g.b?'bugünkü gibi okursan':'ortalama hızınla'} ${g.g} günde biter`:'')),
     duz(b.total?`Toplam ${t} sayfa`:'Kendi kitabının sayfa sayısını yaz')];
 }
 function topSor(b){
@@ -2282,13 +2282,29 @@ function renderAyar(){
     h('div',{class:'pbox'},h('h3',null,'Yedek'),h('p',null,`Bu cihazda ${n.kitap} kitap ve ${n.kapak} kapak var. ${ES.durum().acik?'Eşitleme açık, yine de ara sıra yedek al.':'Kayıtlar yalnızca bu cihazda durur; ara sıra yedek al.'}`),
       h('p',{class:'sn'},son?'Son yedek: '+new Date(son).toLocaleDateString('tr-TR'):'Bu cihazdan henüz yedek almadın.'),
       h('div',{class:'listen'},h('button',{class:'btn',onclick:yedekAl,disabled:!n.kitap},'Yedek al'),h('button',{class:'ghost',onclick:yedekSec},'Yedek yükle'))),
-    h('div',{class:'pbox'},h('h3',null,'Yapay zekâ özellikleri'),h('p',null,'Yeni özet, sohbet ve plan Claude’daki Bunko’da hazırlanır. Orada yaptıkların buraya kendiliğinden gelmez.'),claudeLink('Claude’daki Bunko’yu aç')));
+    h('div',{class:'pbox'},h('h3',null,'Yapay zekâ özellikleri'),h('p',null,'Yeni özet, sohbet ve plan Claude’daki Bunko’da hazırlanır. Orada yaptıkların buraya kendiliğinden gelmez.'),claudeLink('Claude’daki Bunko’yu aç')),h('p',{class:'sn',id:'surum'},'Sürüm '+SURUM+' · Güncellemeler kendiliğinden gelir'));
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const k=$('#kur');k.hidden=books.length>0||mode==='loading';
   if(!k.hidden)k.replaceChildren(ios&&!kurulu?h('div',{class:'pbox'},h('h3',null,'Önce ana ekrana ekle'),h('p',null,'Safari’de Paylaş simgesine, sonra “Ana Ekrana Ekle”ye dokun. Yedeğini ana ekrandaki Bunko’yu açtıktan sonra yükle; Safari’de yüklersen oraya geçmez.')):
     h('div',{class:'pbox'},h('h3',null,'Kitaplığını getir'),h('p',null,'Bunko yedek dosyanı seç; kitapların, kapakların, özetlerin ve okuma kayıtların yüklensin.'),h('button',{class:'btn',onclick:yedekSec},'Yedek yükle')),esKutu());
 }
 if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* Must equal the number in sw.js; raise both with every update */
+const SURUM=7;
+/* New version: looked for at every opening and return. It reloads by itself, but never over a reading session, an open sheet, a half-filled form or a touch. */
+{
+  let bak=0,dok=0,yeni='';
+  const bos=()=>!oOpen&&!sess&&!document.querySelector('.open,dialog[open]')&&![...document.querySelectorAll('textarea,input:not([type]),input[type=text],input[type=number]')].some(e=>e.offsetParent&&(e===document.activeElement||e.value!==e.defaultValue));
+  const gec=()=>{if(!yeni||!bos())return;try{if(sessionStorage.getItem('bunko.surum')===yeni)return;sessionStorage.setItem('bunko.surum',yeni)}catch(e){return}location.reload()};
+  const surumBak=async()=>{
+    if(document.hidden||Date.now()-bak<15000)return;bak=Date.now();const t0=bak;
+    try{const r=await fetch('sw.js?t='+t0,{cache:'no-store'});if(!r.ok)return;const m=/const C='litera-(\d+)'/.exec(await r.text());
+      if(!m||+m[1]<=SURUM)return;yeni=m[1];if(dok<t0&&!document.hidden)gec()}catch(e){bak=0}};
+  for(const t of ['pointerdown','keydown'])addEventListener(t,()=>{dok=Date.now()},true);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)gec();else surumBak()});
+  addEventListener('pageshow',e=>{if(e.persisted)surumBak()});addEventListener('online',surumBak);
+  surumBak();
+}
 render();renderPlan();renderToday();renderYear();
 }
 </script>
