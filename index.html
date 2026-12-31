@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Playfair+Display:wght@800&family=Cormorant+Garamond:wght@700&family=DM+Serif+Display&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121416);--ink:light-dark(#16191c,#eef0f1);--mute:light-dark(#5b646b,#a3acb3);--line:light-dark(#e3e7ea,#2a2f34);--card:light-dark(#f4f6f7,#1b1f23);--teal:#0f4c5c;--teal2:#0b3945;--acc:#ff7a45;--sun:#f2c14e}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121416);--ink:light-dark(#16191c,#eef0f1);--mute:light-dark(#5b646b,#a3acb3);--line:light-dark(#e3e7ea,#2a2f34);--card:light-dark(#f4f6f7,#1b1f23);--teal:#15171d;--teal2:#0c0f15;--acc:light-dark(#c4231f,#f26158);--kir:#c4231f;--sun:#f2c14e}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
@@ -25,7 +25,7 @@ button,select,input{font:inherit;font-size:16px}
 button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;font-weight:600}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 20px}
-.btn{background:var(--acc);color:#1a0d06}.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn{background:var(--kir);color:#fff}.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -102,7 +102,7 @@ body::before{background:#07090e!important}
 @media(max-width:350px){.marka .am{height:62px}.marka .ya{height:26px}}
 </style>
 <nav class="nav" aria-label="Bölümler"><div class="wrap" id="nav">
-  <button data-go="bugun" aria-current="page">Bugün</button><button data-go="raflar">Raflar</button><button data-go="plan">Plan</button><button data-go="karne">Karne</button><button data-go="ayar">Ayarlar</button>
+  <button data-go="bugun" aria-current="page">Bugün</button><button data-go="raflar">Kitaplık</button><button data-go="plan">Rota</button><button data-go="karne">Gelişim</button><button data-go="ayar">Ayarlar</button>
 </div></nav>
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="wrap kur" id="kur" hidden></div>
@@ -146,7 +146,7 @@ body::before{background:#07090e!important}
 .goal span{font-size:15px;color:var(--mute)}
 .cal{display:flex;gap:5px;margin-top:12px;flex-wrap:wrap}
 .cal i{width:20px;height:20px;border-radius:5px;background:var(--card);border:1px solid var(--line)}
-.cal i.l1{background:#ffd2bf;border-color:#ffd2bf}.cal i.l2{background:#ff9f78;border-color:#ff9f78}.cal i.l3{background:var(--acc);border-color:var(--acc)}
+.cal i.l1{background:#f3c9b8;border-color:#f3c9b8}.cal i.l2{background:#df7763;border-color:#df7763}.cal i.l3{background:var(--acc);border-color:var(--acc)}
 .cal i.now{outline:2px solid var(--teal);outline-offset:1px}
 .tact{display:flex;flex-direction:column;gap:8px;min-width:220px}
 .tact select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 10px}
@@ -156,7 +156,7 @@ body::before{background:#07090e!important}
 .tmr{font-family:Fraunces,serif;font-size:64px;text-align:center;margin:10px 0;font-variant-numeric:tabular-nums}
 .choices{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
 .choices button{background:var(--card);color:var(--ink);border:1px solid var(--line);font-weight:500}
-.choices button[aria-pressed=true]{background:var(--teal);color:#fff;border-color:var(--teal)}
+.choices button[aria-pressed=true]{background:var(--kir);color:#fff;border-color:var(--kir)}
 .sug{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px}
 .sug b{font-family:Fraunces,serif;font-size:18px}.sug p{margin:4px 0;font-size:15px}.sug em{font-style:normal;color:var(--acc);font-weight:600;font-size:14px}
 .sug .row{justify-content:flex-start;margin-top:8px;flex-wrap:wrap}
@@ -211,7 +211,7 @@ body::before{background:#07090e!important}
 </style>
 <section class="year">
   <div class="wrap">
-    <div class="ytop"><h2 id="yTitle">Okuma karnesi</h2>
+    <div class="ytop"><h2 id="yTitle">Okuma gelişimim</h2>
       <select id="yGoal" aria-label="Yıllık hedef"></select></div>
     <div class="ybig"><b id="yDone">0</b><span id="yOf"></span></div>
     <div class="ybar"><i id="yFill" style="width:0"></i><u id="yPace"></u></div>
@@ -258,10 +258,10 @@ body::before{background:#07090e!important}
   <div class="wrap">
     <div class="top">
       <div>
-        <h2>Okumaya dönüş planı</h2>
+        <h2>Okuma rotam</h2>
         <p class="lead">Uzun bir aradan sonra en kolay başlangıç: kitaplığındaki okunmamış kitaplardan, seni yormadan alışkanlığı geri getirecek bir sıra ve 4 haftalık bir plan.</p>
       </div>
-      <button class="btn" id="mkPlan" hidden>Planımı çıkar</button>
+      <button class="btn" id="mkPlan" hidden>Rotamı çıkar</button>
     </div>
     <div class="pbody" id="planBody"></div>
   </div>
@@ -275,7 +275,7 @@ body::before{background:#07090e!important}
 .tools input{flex:1 1 220px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
 .chip{flex:none;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:99px;min-height:40px;font-weight:500}
-.chip[aria-pressed=true]{background:var(--teal);color:#fff;border-color:var(--teal)}
+.chip[aria-pressed=true]{background:var(--kir);color:#fff;border-color:var(--kir)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:22px 16px;margin-top:18px}
 @media(max-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}}
 .bk2{display:flex;flex-direction:column;gap:6px;background:transparent;color:var(--ink);padding:0;text-align:start;font-weight:400;min-height:0;border-radius:8px}
@@ -307,7 +307,7 @@ body::before{background:#07090e!important}
 </style>
 <main class="lib">
   <div class="wrap">
-    <h2>Raflar</h2>
+    <h2>Kitaplığım</h2>
     <div class="tools">
       <input id="q" type="search" placeholder="Kitap ya da yazar ara" aria-label="Ara">
       <select id="st" aria-label="Duruma göre süz">
@@ -381,7 +381,7 @@ summary{cursor:pointer;font-weight:600}
 .player.on{display:block}
 .player .in{max-width:1240px;margin:0 auto;padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .player .t{flex:1 1 180px;font-size:15px;line-height:1.3}.player .t small{display:block;color:#b9d3d9;font-size:13px}
-.player button{background:rgba(255,255,255,.14);color:#fff}.player .pp{background:var(--acc);color:#1a0d06;min-width:96px}
+.player button{background:rgba(255,255,255,.14);color:#fff}.player .pp{background:var(--kir);color:#fff;min-width:96px}
 .player select{min-height:44px;border:0;border-radius:10px;background:rgba(255,255,255,.14);color:#fff;padding:0 8px}
 .player select option{color:#16191c}
 body.hasplayer .lib{padding-bottom:120px}body.hasplayer .sheet{padding-bottom:90px}
@@ -432,7 +432,7 @@ body.hasplayer .lib{padding-bottom:120px}body.hasplayer .sheet{padding-bottom:90
 .cedit{position:relative;margin:12px 0;overflow:hidden;border-radius:8px;user-select:none;-webkit-user-select:none}
 .cedit canvas{display:block;width:100%}
 .cedit svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.cedit button{position:absolute;width:48px;height:48px;min-height:0;padding:0;margin:-24px 0 0 -24px;border-radius:50%;background:rgba(255,122,69,.3);border:2px solid #fff;box-shadow:0 0 0 2px var(--acc);touch-action:none;cursor:grab}
+.cedit button{position:absolute;width:48px;height:48px;min-height:0;padding:0;margin:-24px 0 0 -24px;border-radius:50%;background:rgba(196,35,31,.3);border:2px solid #fff;box-shadow:0 0 0 2px var(--acc);touch-action:none;cursor:grab}
 .cbar{position:sticky;bottom:-22px;background:var(--bg);padding:12px 0 22px;margin-bottom:-22px}
 </style>
 <div class="ov" id="cov"><div class="modal wide" id="cmodal" role="dialog" aria-modal="true" aria-label="Kapakları toplu ekle"></div></div>
@@ -472,7 +472,7 @@ body.hasplayer .lib{padding-bottom:120px}body.hasplayer .sheet{padding-bottom:90
 .oalt>*{pointer-events:auto}
 .oui button{background:rgba(16,22,28,.72);color:#fff;border:1px solid rgba(255,255,255,.2);min-height:48px}
 .oui button[aria-pressed=true]{background:#ffd98f;color:#2b1c04;border-color:#ffd98f}
-.oui .ana{background:var(--acc);color:#1a0d06;border-color:var(--acc)}
+.oui .ana{background:var(--kir);color:#fff;border-color:var(--kir)}
 .okit{display:flex;gap:12px;align-items:center;max-width:min(560px,68vw)}
 .okit .cv{width:46px;flex:none;padding:5px;font-size:0}.okit .cv .ct,.okit .cv .ca{font-size:0!important}
 .okit b{display:block;line-height:1.2}.okit small{font-size:14px;color:#e8e2d6}
@@ -973,7 +973,7 @@ ${pool.slice(0,150).map(b=>`- ${b.title}${b.author?' ('+b.author+')':''} [${b.ca
 Bu listeden, kısa, sürükleyici ve kolay okunan kitapları önceleyerek başlangıç için 3 kitap seç (yalnızca listedeki kitaplardan). Gerçekçi, küçük adımlarla 4 haftalık bir plan ve 5 pratik ipucu yaz. Türkçe yaz.
 Yalnızca şu JSON'u döndür: {"giris":"1-2 cümle","ilkKitaplar":[{"baslik":"","neden":"tek cümle"}],"haftalar":[{"hafta":1,"hedef":"tek cümle"}],"ipuclari":[""]}`,{modelTier:'default'});
     await savePlan(p);
-  }catch(err){toast('Plan hazırlanamadı, tekrar dene.');btn.textContent=plan?'Planı yenile':'Planımı çıkar'}
+  }catch(err){toast('Plan hazırlanamadı, tekrar dene.');btn.textContent=plan?'Planı yenile':'Rotamı çıkar'}
   finally{btn.disabled=false}
 });
 
@@ -1659,7 +1659,7 @@ function renderYear(){
   let best=0,run=0;for(let d=new Date(y,0,1,12);d<=now;d.setDate(d.getDate()+1)){if(days[dkey(d)]?.min>0){run++;best=Math.max(best,run)}else run=0}
   const doy=Math.floor((now-new Date(y,0,1))/864e5)+1,diy=(y%4===0&&(y%100!==0||y%400===0))?366:365;
   const pace=goal*doy/diy;
-  $('#yTitle').textContent=`${y} okuma karnesi`;$('#yGoal').value=String(goal);
+  $('#yTitle').textContent=`${y} okuma gelişimim`;$('#yGoal').value=String(goal);
   $('#yDone').textContent=fin.length;$('#yOf').textContent=`/ ${goal} kitap bitti`;
   $('#yFill').style.width=Math.min(100,fin.length/goal*100)+'%';$('#yPace').style.left=Math.min(100,doy/diy*100)+'%';
   const left=diy-doy;
