@@ -556,15 +556,84 @@ window.BunkoDB=(()=>{
     collection:p=>({onSnapshot:f=>listen(cut(p),true,f)}),
     doc:p=>{p=cut(p);return{
       get:async()=>dsnap(p),onSnapshot:f=>listen(p,false,f),
-      set:async v=>{v=clone(v);await tx(s=>s.put(v,p));docs.set(p,v);tell(p)},
-      delete:async()=>{await tx(s=>s.delete(p));docs.delete(p);tell(p)}}}};
+      set:async v=>{v=clone(v);await tx(s=>s.put(v,p));docs.set(p,v);tell(p);es.haber()},
+      delete:async()=>{await tx(s=>s.delete(p));docs.delete(p);tell(p);es.haber()}}}};
   const user={isOwner:async()=>false,id:async()=>'yerel',can:async()=>true};
   const assets={
-    upload:async b=>{const id=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join(''),v={type:b.type,buf:await b.arrayBuffer()};await tx((s,t)=>t.put(v,id));putBlob(id,v);return{id}},
-    delete:async id=>{await tx((s,t)=>t.delete(id));dropBlob(id)}};
+    upload:async b=>{const id=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join(''),v={type:b.type,buf:await b.arrayBuffer()};await tx((s,t)=>t.put(v,id));putBlob(id,v);es.haber();return{id}},
+    delete:async id=>{await tx((s,t)=>t.delete(id));dropBlob(id);es.haber()}};
   const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
   const un64=s=>{const t=atob(s),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);return u.buffer};
-  return{ready,use:async n=>{if(n==='sample'||n==='tts')return null;await ready;return{db,user,assets}[n]||null},
+  /* ---- sync: the same records on every device that knows the private code ----
+     Each record carries the time it last changed; the newer one wins. What was last
+     synced is remembered by its hash, so changes made offline are found later. */
+  const es=(()=>{
+    const URLK='https://yedpdbsosaisalcnwcqv.supabase.co/rest/v1/rpc/',KEY='sb_publishable_jtT-XD3Ge97HkRNaUQydgw_VqSQdHt7';
+    const OK=/^(books|days|meta|detay)\/[\w-]+$|^oda\/bilgi$/,BOK=/^[0-9a-f]{32}$/;
+    let M=null,st=null,run=null,again=false,t=0,hata='',dinle=()=>{};
+    const mopen=()=>new Promise((ok,no)=>{const r=indexedDB.open('bunko-esit',1);r.onupgradeneeded=()=>r.result.createObjectStore('m');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+    const mtx=(w,f)=>new Promise((ok,no)=>{const x=M.transaction('m',w),q=f(x.objectStore('m'));x.oncomplete=()=>ok(q&&q.result);x.onerror=x.onabort=()=>no(x.error)});
+    const sakla=()=>mtx('readwrite',s=>st?s.put(st,'durum'):s.delete('durum'));
+    const ozet=v=>{const f=x=>Array.isArray(x)?x.map(f):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,f(x[k])])):x,s=JSON.stringify(f(v));let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}return (a>>>0).toString(36)+(b>>>0).toString(36)+s.length};
+    const cagir=async(ad,g)=>{let r;try{r=await fetch(URLK+ad,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({kod:st.kod,...g})})}catch(e){throw new Error('INTERNET')}
+      if(r.ok)return r.json();const x=await r.text();throw new Error(/KOD_YANLIS/.test(x)?'KOD':r.status===404||/PGRST202/.test(x)?'KURULUM':'SUNUCU')};
+    const HATA={INTERNET:'İnternet yok. Bağlanınca kendiliğinden eşitlenir.',KOD:'Eşitleme kodu yanlış.',KURULUM:'Supabase kurulumu henüz yapılmamış.',SUNUCU:'Sunucu şu an yanıt vermedi. Biraz sonra yeniden denenecek.'};
+    /* stamp what changed here since the last look */
+    function tara(){
+      const S=st.d,now=Date.now();let kitap=0;for(const k of docs.keys())if(k.startsWith('books/'))kitap++;
+      if(!kitap&&Object.keys(S).some(k=>k.startsWith('books/')&&!S[k].sil)){st.d={};st.b={};st.sd=st.sb=0;return}   // this device lost its records: fetch, never delete elsewhere
+      for(const [k,v] of docs){if(!OK.test(k))continue;const o=ozet(v),e=S[k];if(!e)S[k]={h:o,mt:st.ilk?(k.startsWith('books/')?(v.lastRead||1):1):now,kir:1};else if(e.h!==o||e.sil)S[k]={h:o,mt:Math.max(now,e.mt+1),kir:1}}
+      for(const k in S)if(!docs.has(k)&&!S[k].sil)S[k]={h:'',mt:Math.max(now,S[k].mt+1),sil:1,kir:1};
+      for(const id of blobs.keys())if(BOK.test(id)&&(!st.b[id]||st.b[id].sil))st.b[id]={kir:1};
+      for(const id in st.b)if(!blobs.has(id)&&!st.b[id].sil&&!st.b[id].bek)st.b[id]={sil:1,kir:1};
+    }
+    /* two devices counted the same day: keep the larger figures and every book */
+    const gun=(a,b)=>({...a,...b,min:Math.max(a.min||0,b.min||0),pages:Math.max(a.pages||0,b.pages||0),books:[...new Set([...(a.books||[]),...(b.books||[])])]});
+    async function cek(){
+      for(;;){const L=await cagir('bunko_al',{sonra:st.sd,tur:'d',adet:150});if(!L.length)break;const put=[],del=[];tara();
+        for(const x of L){st.sd=x.seq;const k=x.k.slice(2);if(!OK.test(k))continue;const e=st.d[k];
+          if(e&&e.kir&&!e.sil&&!x.sil&&k.startsWith('days/')&&docs.has(k)){const v=gun(docs.get(k),x.v),o=ozet(v);put.push([k,v]);st.d[k]={h:o,mt:Math.max(e.mt,x.mt)+1,...(o===ozet(x.v)?{mt:x.mt}:{kir:1})};continue}
+          if(e&&e.kir&&e.mt>x.mt)continue;
+          if(x.sil){if(docs.has(k))del.push(k);st.d[k]={h:'',mt:x.mt,sil:1}}
+          else{const o=ozet(x.v);if(!docs.has(k)||ozet(docs.get(k))!==o)put.push([k,x.v]);st.d[k]={h:o,mt:x.mt}}}
+        if(put.length||del.length){await tx(s=>{for(const [k,v] of put)s.put(v,k);for(const k of del)s.delete(k)});for(const [k,v] of put)docs.set(k,v);for(const k of del)docs.delete(k);
+          if(put.length+del.length>8)tell(null);else for(const k of [...put.map(p=>p[0]),...del])tell(k)}
+        await sakla();if(L.length<150)break}
+    }
+    async function ver(){
+      tara();const Q=Object.keys(st.d).filter(k=>st.d[k].kir);let P=[],n=0;
+      const at=async()=>{if(!P.length)return;await cagir('bunko_ver',{kayitlar:P.map(p=>p.x)});for(const p of P){const e=st.d[p.k];if(e&&e.mt===p.x.mt)delete e.kir}P=[];n=0;await sakla()};
+      for(const k of Q){const e=st.d[k],x=e.sil?{k:'d:'+k,mt:e.mt,sil:true}:{k:'d:'+k,mt:e.mt,v:docs.get(k)};if(!e.sil&&!x.v)continue;P.push({k,x});n+=JSON.stringify(x).length;if(n>4e5||P.length>=120)await at()}
+      await at();
+    }
+    async function kapak(){
+      for(;;){const L=await cagir('bunko_al',{sonra:st.sb,tur:'b',adet:5});if(!L.length)break;const put=[];
+        for(const x of L){st.sb=x.seq;const id=x.k.slice(2);if(!BOK.test(id))continue;
+          if(x.sil){if(blobs.has(id)){await tx((s,q)=>q.delete(id));dropBlob(id)}st.b[id]={sil:1}}
+          else{st.b[id]={};if(!blobs.has(id)&&x.v&&/^image\/(jpeg|png|webp)$/.test(x.v.type))put.push([id,{type:x.v.type,buf:un64(x.v.b64)}])}}
+        if(put.length){await tx((s,q)=>{for(const [i,v] of put)q.put(v,i)});for(const [i,v] of put)putBlob(i,v);const y=new Set(put.map(p=>p[0]));for(const [k,v] of docs)if(k.startsWith('books/')&&y.has(v.coverId)){tell(k);break}}
+        await sakla();if(L.length<5)break}
+      tara();
+      for(const id of Object.keys(st.b).filter(i=>st.b[i].kir)){const e=st.b[id],v=blobs.get(id);if(!e.sil&&!v)continue;
+        await cagir('bunko_ver',{kayitlar:[e.sil?{k:'b:'+id,mt:2,sil:true}:{k:'b:'+id,mt:1,v:{type:v.type,b64:b64(v.buf)}}]});delete e.kir;await sakla()}
+    }
+    function esitle(){
+      if(!st)return Promise.resolve();if(run){again=true;return run}clearTimeout(t);
+      run=(async()=>{hata='';dinle();try{await cek();await ver();st.ilk=0;await kapak();st.son=Date.now();await sakla()}catch(e){hata=HATA[e.message]||HATA.SUNUCU;if(!HATA[e.message])console.error(e)}run=null;dinle();if(again){again=false;return esitle()}})();
+      dinle();return run;
+    }
+    const haber=()=>{if(!st)return;if(run){again=true;return}clearTimeout(t);t=setTimeout(esitle,1200)};
+    ready.then(async()=>{M=await mopen();st=await mtx('readonly',s=>s.get('durum'))||null;dinle();esitle()}).catch(e=>console.error(e));
+    addEventListener('online',()=>esitle());document.addEventListener('visibilitychange',()=>{if(st)esitle()});setInterval(()=>{if(!document.hidden)esitle()},60000);
+    return{haber,esitle,
+      async ac(kod){kod=kod.toUpperCase().replace(/[^0-9A-Z]/g,'');if(kod.length!==16)throw new Error('Kod 16 harf ve rakamdan oluşur.');if(!M)M=await mopen();
+        const eski=st;st={kod};try{await cagir('bunko_al',{sonra:0,tur:'d',adet:1})}catch(e){st=eski;throw new Error(HATA[e.message]||HATA.SUNUCU)}
+        st={kod,d:{},b:{},sd:0,sb:0,ilk:1,son:0};await sakla();return esitle()},
+      async kapat(){st=null;clearTimeout(t);await sakla();dinle()},
+      async bastan(){if(st){st={kod:st.kod,d:{},b:{},sd:0,sb:0,ilk:1,son:0};await sakla();haber()}},
+      durum:()=>({acik:!!st,suruyor:!!run,hata,son:st?st.son:0}),dinle:f=>{dinle=f}};
+  })();
+  return{ready,esit:es,use:async n=>{if(n==='sample'||n==='tts')return null;await ready;return{db,user,assets}[n]||null},
     url:c=>c&&c.startsWith('/_blob/')?urls.get(c.slice(7))||'':c||'',
     count:()=>({kitap:[...docs.keys()].filter(k=>k.startsWith('books/')).length,kapak:blobs.size}),
     export(){const o={tur:'litera-yedek',surum:1,tarih:new Date().toISOString(),docs:Object.fromEntries(docs),blobs:{}};for(const [k,v] of blobs)o.blobs[k]={type:v.type,b64:b64(v.buf)};return JSON.stringify(o)},
@@ -574,7 +643,7 @@ window.BunkoDB=(()=>{
       const b=Object.entries(o.blobs||{}).filter(([k,v])=>/^[0-9a-f]{32}$/.test(k)&&v&&/^image\/(jpeg|png|webp)$/.test(v.type)).map(([k,v])=>[k,{type:v.type,buf:un64(v.b64)}]);
       const n=d.filter(([k])=>k.startsWith('books/')).length;if(!n)throw new Error('Bu yedekte kitap yok.');return{d,b,n}},
     async import({d,b}){await tx((s,t)=>{s.clear();t.clear();for(const [k,v] of d)s.put(v,k);for(const [k,v] of b)t.put(v,k)});
-      for(const k of [...blobs.keys()])dropBlob(k);docs.clear();for(const [k,v] of d)docs.set(k,v);for(const [k,v] of b)putBlob(k,v);tell(null)}};
+      for(const k of [...blobs.keys()])dropBlob(k);docs.clear();for(const [k,v] of d)docs.set(k,v);for(const [k,v] of b)putBlob(k,v);tell(null);await es.bastan()}};
 })();
 </script>
 <script>
@@ -2161,17 +2230,35 @@ yF.addEventListener('change',async()=>{
     h('div',{class:'row'},h('button',{class:'ghost',onclick:closeModal},'Vazgeç'),h('button',{class:'btn',onclick:yukle},'Yedeği yükle')));$('#mov').classList.add('open');
 });
 const yedekSec=()=>yF.click();
+/* ===== Sync card ===== */
+const ES=BunkoDB.esit;let esKod='';
+function esKutu(){
+  const d=ES.durum(),b=h('div',{class:'pbox',id:'esBox'});
+  if(d.acik){
+    const z=d.son?new Date(d.son):null;
+    b.append(h('h3',null,'Eşitleme açık'),h('p',null,'Kitapların, kapakların, hedefin ve okuma kayıtların kodu girdiğin bütün cihazlarda aynı.'),
+      h('p',{class:'sn',role:'status'},d.suruyor?'Eşitleniyor…':d.hata||(z?`Son eşitleme: ${z.toLocaleDateString('tr-TR')===new Date().toLocaleDateString('tr-TR')?'bugün':z.toLocaleDateString('tr-TR')} ${z.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}`:'')),
+      h('div',{class:'listen'},h('button',{class:'btn',onclick:()=>ES.esitle(),disabled:d.suruyor},'Şimdi eşitle'),h('button',{class:'ghost',onclick:()=>{
+        $('#modal').replaceChildren(h('h3',null,'Eşitleme kapansın mı?'),h('p',null,'Kayıtların bu cihazda kalır, ama öbür cihazlarla artık aynı olmaz.'),h('div',{class:'row'},h('button',{class:'ghost',onclick:closeModal},'Vazgeç'),h('button',{class:'btn',onclick:async()=>{await ES.kapat();closeModal()}},'Kapat')));$('#mov').classList.add('open')}},'Bu cihazda kapat')));
+  }else{
+    const i=h('input',{type:'text',id:'esKod',value:esKod,placeholder:'XXXX-XXXX-XXXX-XXXX','aria-label':'Eşitleme kodu',autocomplete:'off',autocapitalize:'characters',spellcheck:'false',maxlength:'24',style:'width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--bg);color:var(--ink);font-size:17px;letter-spacing:.06em;margin-bottom:12px',oninput:e=>{esKod=e.target.value}}),m=h('p',{class:'sn',role:'status'});
+    const bas=h('button',{class:'btn',onclick:async()=>{bas.disabled=true;m.textContent='Bağlanıyor…';try{await ES.ac(i.value);esKod='';toast(ES.durum().hata||'Eşitleme açıldı.')}catch(e){m.textContent=e.message;bas.disabled=false}}},'Eşitlemeyi aç');
+    b.append(h('h3',null,'Telefon ve tableti eşitle'),h('p',null,'Eşitleme kodunu gir. İlk olarak güncel kayıtlarının olduğu cihazda aç, sonra öbüründe.'),i,m,h('div',{class:'listen'},bas));
+  }
+  return b;
+}
+ES.dinle(()=>{for(const e of document.querySelectorAll('#esBox')){if(e.contains(document.activeElement)&&!ES.durum().acik)continue;e.replaceWith(esKutu())}});
 function renderAyar(){
   const n=BunkoDB.count();let son=0;try{son=+localStorage.getItem('litera.yedek')||0}catch(e){}
-  $('#ayarBody').replaceChildren(h('h2',null,'Ayarlar'),
-    h('div',{class:'pbox'},h('h3',null,'Yedek'),h('p',null,`Bu cihazda ${n.kitap} kitap ve ${n.kapak} kapak var. Kayıtlar yalnızca bu cihazda durur; ara sıra yedek al.`),
+  $('#ayarBody').replaceChildren(h('h2',null,'Ayarlar'),...(books.length||ES.durum().acik?[esKutu()]:[]),
+    h('div',{class:'pbox'},h('h3',null,'Yedek'),h('p',null,`Bu cihazda ${n.kitap} kitap ve ${n.kapak} kapak var. ${ES.durum().acik?'Eşitleme açık, yine de ara sıra yedek al.':'Kayıtlar yalnızca bu cihazda durur; ara sıra yedek al.'}`),
       h('p',{class:'sn'},son?'Son yedek: '+new Date(son).toLocaleDateString('tr-TR'):'Bu cihazdan henüz yedek almadın.'),
       h('div',{class:'listen'},h('button',{class:'btn',onclick:yedekAl,disabled:!n.kitap},'Yedek al'),h('button',{class:'ghost',onclick:yedekSec},'Yedek yükle'))),
     h('div',{class:'pbox'},h('h3',null,'Yapay zekâ özellikleri'),h('p',null,'Yeni özet, sohbet ve plan Claude’daki Bunko’da hazırlanır. Orada yaptıkların buraya kendiliğinden gelmez.'),claudeLink('Claude’daki Bunko’yu aç')));
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const k=$('#kur');k.hidden=books.length>0||mode==='loading';
   if(!k.hidden)k.replaceChildren(ios&&!kurulu?h('div',{class:'pbox'},h('h3',null,'Önce ana ekrana ekle'),h('p',null,'Safari’de Paylaş simgesine, sonra “Ana Ekrana Ekle”ye dokun. Yedeğini ana ekrandaki Bunko’yu açtıktan sonra yükle; Safari’de yüklersen oraya geçmez.')):
-    h('div',{class:'pbox'},h('h3',null,'Kitaplığını getir'),h('p',null,'Bunko yedek dosyanı seç; kitapların, kapakların, özetlerin ve okuma kayıtların yüklensin.'),h('button',{class:'btn',onclick:yedekSec},'Yedek yükle')));
+    h('div',{class:'pbox'},h('h3',null,'Kitaplığını getir'),h('p',null,'Bunko yedek dosyanı seç; kitapların, kapakların, özetlerin ve okuma kayıtların yüklensin.'),h('button',{class:'btn',onclick:yedekSec},'Yedek yükle')),esKutu());
 }
 if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();renderPlan();renderToday();renderYear();
