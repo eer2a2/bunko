@@ -316,6 +316,7 @@ body::before{background:#07090e!important}
         <option value="">Tüm durumlar</option>
         <option value="__info">Özeti hazır olanlar</option><option>Okunacak</option><option>Okuyorum</option><option>Özetini okudum</option><option>Okudum</option>
       </select>
+      <button class="btn" id="scan2">Barkod tara</button>
       <button class="ghost" id="bulkCv">Kapakları toplu ekle</button>
     </div>
     <div class="chips" id="chips"></div>
@@ -324,18 +325,45 @@ body::before{background:#07090e!important}
     <div style="max-width:620px;margin-top:12px">
       <div class="drop" id="drop">
           <h2>Rafına yeni kitap</h2>
-          <p>Adını yaz, istersen kapağını çekip kırp.</p>
+          <p>Arka kapaktaki barkodu okut, adı ve yazarı kendiliğinden gelsin. Barkodu yoksa elle ekle.</p>
           <div class="row">
             <button class="btn" id="pick" hidden>Fotoğraf seç</button>
-            <button class="btn" id="addManual">Kitap ekle</button>
+            <button class="btn" id="scan">Barkod tara</button>
+            <button class="ghost" id="addManual">Elle ekle</button>
           </div>
           <input type="file" id="file" accept="image/*" multiple hidden>
           <div id="jobs"></div>
         </div>
     </div>
+    <div class="pbox" id="eksik" style="max-width:620px" hidden></div>
     <p class="note" id="saveNote">Kitaplığın, notların ve okuma kayıtların bu cihazda durur. Ayarlar’dan yedek alabilirsin.</p>
   </div>
 </main>
+
+<style>
+#sov{position:fixed;inset:0;z-index:30;background:#0c0f15;color:#f3f7f8;display:none;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#sov.open{display:flex}
+.scam{position:relative;flex:1 1 50%;min-height:180px;overflow:hidden;background:#000}
+.scam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scer{position:absolute;left:50%;top:50%;width:min(78%,340px);aspect-ratio:2/1;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 100vmax rgba(8,12,18,.45);pointer-events:none}
+.scam #sIsik{position:absolute;right:12px;top:12px}.scam #sIsik[aria-pressed=true]{background:var(--sun);color:#16191c}
+#sMsg{margin:0;padding:12px 16px 4px;font-weight:600}
+#sForm{display:flex;gap:8px;padding:8px 16px}#sForm input{flex:1;min-height:44px;border:1px solid #3a4149;border-radius:10px;padding:0 12px;background:#1b1f23;color:#fff}
+#sList{flex:0 1 34%;overflow-y:auto;padding:0 16px}
+.srow2{display:flex;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+#sov .srow2{border-color:#2a2f34}.srow2>div{flex:1}.srow2 b,.srow2 small{display:block;overflow-wrap:anywhere;line-height:1.3}.srow2 small{color:var(--mute)}#sov .srow2 small{color:#a3acb3}
+#sov .srow2.yeni small{color:#8fd6a8}#sov .srow2.yok small{color:var(--sun)}
+#sov .ghost{background:#1b1f23;color:#eef0f1;border-color:#3a4149}
+.salt{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+@media(orientation:landscape) and (max-height:560px){.scam{min-height:100px}}
+</style>
+<div id="sov" role="dialog" aria-modal="true" aria-label="Barkod tara">
+  <div class="scam"><video id="sVid" playsinline muted autoplay></video><div class="scer"></div><button class="ghost" id="sIsik" aria-pressed="false" hidden>Işık</button></div>
+  <p id="sMsg" role="status"></p>
+  <form id="sForm"><input id="sIsbn" type="text" inputmode="text" autocomplete="off" placeholder="ya da ISBN numarasını yaz" aria-label="ISBN numarası"><button class="ghost">Ara</button></form>
+  <div id="sList"></div>
+  <div class="salt"><span id="sSay"></span><span><button class="ghost" id="sTekrar" hidden>Yeniden dene</button> <button class="btn" id="sBitti">Bitti</button></span></div>
+</div>
 
 <style>
 .ov{position:fixed;inset:0;background:rgba(8,20,24,.55);display:none;z-index:20}
@@ -707,6 +735,7 @@ if(C&&C.use){
     db.collection(P+'books').onSnapshot(s=>{clearTimeout(tmo);mode='db';books=s.docs.map(x=>x.data());if(!s.metadata||!s.metadata.fromCache)gotB=true;cacheSave();render();if(openId)renderSheet();schedSync()},()=>{clearTimeout(tmo);useLocal()});
     db.doc(P+'meta/plan').onSnapshot(s=>{plan=s.exists?s.data():null;cacheSave();renderPlan()},()=>{});
     db.collection(P+'days').onSnapshot(s=>{days={};s.docs.forEach(x=>{const v=x.data();if(v&&v.date)days[v.date]=v});cacheSave();renderToday();schedSync()},()=>{});
+    db.doc(P+'meta/eksik').onSnapshot(s=>{const l=s.exists?s.data().liste:0;eksikler=Array.isArray(l)?l.filter(x=>x&&x.isbn):[];renderEksik()},()=>{});
     db.doc(P+'meta/settings').onSnapshot(s=>{settings={goal:5,...(s.exists?s.data():{})};cacheSave();renderToday()},()=>{});
   }).catch(()=>{clearTimeout(tmo);useLocal();toast('Bu tarayıcı kayıt tutmaya izin vermiyor. Özel sekmedeysen normal sekmede aç.')});
   C.use('sample').then(s=>{sample=s}).catch(()=>{});
@@ -760,7 +789,7 @@ function cover(b,badge){
   const bg=SPINE[hash(norm(b.title)+(b.category||''))%SPINE.length],dark=lum(bg)>0.62;
   const t=b.title||'',lw=Math.max(0,...t.split(/\s+/).map(w=>w.length));let fs=t.length<12?22:t.length<24?18:t.length<40?15:13;if(lw>10)fs=Math.min(fs,Math.max(12,Math.floor(190/lw)));
   const el=h('div',{class:b.cover?'cv':'cv s'+(hash(t)%4),style:`background:${bg};color:${dark?'#1d1a16':'#fff'}`},
-    b.cover?h('img',{src:b.cover,alt:'',loading:'lazy'}):[h('div',{class:'ct',style:`font-size:${fs}px`},t),h('div',{class:'ca'},b.author||'')],
+    b.cover?h('img',{src:b.cover,alt:'',loading:'lazy',onerror:()=>el.replaceWith(cover({...b,cover:''},badge))}):[h('div',{class:'ct',style:`font-size:${fs}px`},t),h('div',{class:'ca'},b.author||'')],
     badge?h('span',{class:'cb'},badge):null);
   return el;
 }
@@ -862,8 +891,10 @@ Yalnızca şu JSON'u döndür: {"kitaplar":[{"baslik":"","yazar":"","kategori":"
 }
 
 /* manual add */
-$('#addManual').addEventListener('click',()=>{
-  const t=h('input',{placeholder:'Kitabın adı','aria-label':'Kitabın adı'}),a=h('input',{placeholder:'Yazar (isteğe bağlı)','aria-label':'Yazar'});
+$('#addManual').addEventListener('click',()=>elleEkle());
+/* ex: a scanned book waiting for its name */
+function elleEkle(ex){
+  const t=h('input',{value:ex&&ex.ad||null,placeholder:'Kitabın adı','aria-label':'Kitabın adı'}),a=h('input',{value:ex&&ex.yazar||null,placeholder:'Yazar (isteğe bağlı)','aria-label':'Yazar'});
   const c=h('select',{'aria-label':'Kategori'},CATS.map(x=>h('option',null,x)));let jpg=null,foto=null;
   const kp=h('div',{class:'cadd'});
   const duz=async()=>{const j=await coverFrom(foto,'Tamam');if(j){jpg=j;ciz()}};
@@ -873,12 +904,12 @@ $('#addManual').addEventListener('click',()=>{
   const ek=h('button',{class:'btn',onclick:async()=>{
     const tt=t.value.trim();if(!tt){t.focus();return}const id=idOf(tt,a.value);
     if(books.some(b=>b.id===id)){toast('Bu kitap zaten rafında.');return}
-    ek.disabled=true;await saveBook({id,title:tt,author:a.value.trim(),category:c.value,status:'Okunacak',added:Date.now()});
+    ek.disabled=true;await saveBook({id,title:tt,author:a.value.trim(),category:c.value,status:'Okunacak',...(ex?{isbn:ex.isbn}:{}),added:Date.now()});if(ex)await eksikSil(ex.isbn);
     if(jpg){try{await putCover(id,jpg)}catch(e){toast('Kitap eklendi ama kapak kaydedilemedi.')}}
-    closeModal();render();openBook(id)}},'Ekle');
+    closeModal();render();if(!ex)openBook(id)}},'Ekle');
   $('#modal').replaceChildren(h('h3',null,'Kitap ekle'),h('div',{class:'edit'},t,a,c,kp),h('div',{class:'row'},h('button',{class:'ghost',onclick:closeModal},'Vazgeç'),ek));
   $('#mov').classList.add('open');t.focus();
-});
+}
 function closeModal(){$('#mov').classList.remove('open')}
 $('#mov').addEventListener('click',e=>{if(e.target.id==='mov')closeModal()});
 
@@ -964,7 +995,7 @@ function renderSheet(){
     h('h2',null,b.title),h('div',{class:'au'},b.author||(I&&I.yazar&&I.yazar.ad)||'Yazar bilinmiyor'),
     rateRow(b),b.yorum?h('p',{class:'yorum'},'“'+b.yorum+'”'):null,
     h('div',{class:'meta'},h('button',{class:'btn',style:'min-height:40px',onclick:()=>startSession(b.id)},'Okumaya başla'),st,
-      h('span',{class:'fsz'},h('button',{class:'ghost',onclick:()=>setFs(-2),'aria-label':'Yazıyı küçült'},'A−'),h('button',{class:'ghost',onclick:()=>setFs(2),'aria-label':'Yazıyı büyüt'},'A+')),h('button',{class:'ghost',onclick:()=>setCover(b)},b.cover?'Kapağı değiştir':'Kapak ekle'),b.cover?[h('button',{class:'ghost',onclick:()=>fixCover(b)},'Kapağı düzenle'),h('button',{class:'ghost',onclick:()=>removeCover(b)},'Kapağı kaldır')]:null,h('button',{class:'ghost',onclick:()=>editBook(b)},'Düzenle'),
+      h('span',{class:'fsz'},h('button',{class:'ghost',onclick:()=>setFs(-2),'aria-label':'Yazıyı küçült'},'A−'),h('button',{class:'ghost',onclick:()=>setFs(2),'aria-label':'Yazıyı büyüt'},'A+')),h('button',{class:'ghost',onclick:()=>setCover(b)},b.cover?'Kapağı değiştir':'Kapak ekle'),b.cover?[b.coverId?h('button',{class:'ghost',onclick:()=>fixCover(b)},'Kapağı düzenle'):null,h('button',{class:'ghost',onclick:()=>removeCover(b)},'Kapağı kaldır')]:null,h('button',{class:'ghost',onclick:()=>editBook(b)},'Düzenle'),
       h('button',{class:'ghost',onclick:()=>confirmDel(b)},'Sil')),
     h('div',{class:'tabs',role:'tablist'},tabs.map(([k,l])=>h('button',{role:'tab','aria-selected':String(tab===k),onclick:()=>{tab=k;renderSheet()}},l))));
   let body;
@@ -2237,6 +2268,158 @@ async function saveCovers(){
   else{closeCv();toast(`${ok} kapak eklendi.`)}
 }
 
+/* ===== Barcode scanning: the ISBN on the back cover → name, writer, pages, cover =====
+   Scans keep going while look-ups run. What no source knows waits in meta/eksik (synced), so no scan is lost. */
+let eksikler=[];
+const isbnDuz=s=>{                                       // a typed or scanned number → valid ISBN-13, or ''
+  s=String(s||'').toUpperCase().replace(/[^0-9X]/g,'');
+  const son=d=>String((10-[...d].reduce((t,c,i)=>t+ +c*(i%2?3:1),0)%10)%10);
+  if(/^\d{9}[\dX]$/.test(s)){if([...s].reduce((t,c,i)=>t+(c==='X'?10:+c)*(10-i),0)%11)return'';const d='978'+s.slice(0,9);return d+son(d)}
+  return /^97[89]\d{10}$/.test(s)&&!s.startsWith('9790')&&son(s.slice(0,12))===s[12]?s:'';
+};
+const gAnahtar=()=>{try{return localStorage.getItem('bunko.google')||''}catch(e){return''}};
+const baslikDuz=t=>{t=String(t||'').replace(/\s+/g,' ').trim();return t.length>3&&t===t.toLocaleUpperCase('tr')&&/\p{L}/u.test(t)?t.toLocaleLowerCase('tr').replace(/(^|[\s\-(:'"“])(\p{L})/gu,(m,a,b)=>a+b.toLocaleUpperCase('tr')):t};
+const KAT=[[/juvenile|children|young adult|çocuk/i,'Çocuk & Gençlik'],[/poet|şiir/i,'Şiir'],[/short stor|öykü|hikaye/i,'Öykü'],[/biograph|memoir|autobiog|anı/i,'Biyografi & Anı'],[/essay|deneme/i,'Deneme'],[/fiction|novel|roman/i,'Roman'],[/self-help|kişisel/i,'Kişisel Gelişim'],[/psycholog|psikoloji/i,'Psikoloji'],[/philosoph|felsefe/i,'Felsefe'],[/relig|islam|mytholog|din /i,'Din & Mitoloji'],[/business|econom|ekonomi/i,'Ekonomi & İş'],[/politic|social|sociolog|siyaset/i,'Sosyoloji & Siyaset'],[/histor|tarih/i,'Tarih'],[/science|mathemat|technolog|nature|bilim/i,'Bilim']];
+const katBul=l=>{const s=(l||[]).join(' | ');for(const [r,k] of KAT)if(r.test(s))return k;return'Diğer'};
+async function jsonAl(u){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
+  try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw new Error(String(r.status));return await r.json()}finally{clearTimeout(t)}
+}
+const guvenliUrl=u=>{try{const x=new URL(String(u).replace(/^http:/,'https:'));return /(^|\.)(openlibrary\.org|google\.com|googleusercontent\.com)$/.test(x.hostname)?x.href:''}catch(e){return''}};
+async function acikAra(n){
+  const k='ISBN:'+n,x=(await jsonAl('https://openlibrary.org/api/books?bibkeys='+k+'&format=json&jscmd=data'))[k];if(!x||!x.title)return null;
+  return{ad:x.title,yazar:(x.authors||[]).map(a=>a.name).filter(Boolean).slice(0,3).join(', '),sayfa:+x.number_of_pages||0,kat:katBul((x.subjects||[]).map(s=>s.name||s)),kapak:x.cover?guvenliUrl(x.cover.large||x.cover.medium):''};
+}
+async function googleAra(n){
+  const g=gAnahtar();if(!g)return null;
+  const o=await jsonAl('https://www.googleapis.com/books/v1/volumes?q=isbn:'+n+'&key='+encodeURIComponent(g));
+  const x=(o.items||[]).map(i=>i.volumeInfo||{}).find(v=>v.title&&(v.industryIdentifiers||[]).some(i=>isbnDuz(i.identifier)===n));if(!x)return null;
+  return{ad:x.title,yazar:(x.authors||[]).slice(0,3).join(', '),sayfa:+x.pageCount||0,kat:katBul(x.categories),kapak:x.imageLinks?guvenliUrl(x.imageLinks.thumbnail||x.imageLinks.smallThumbnail).replace('&edge=curl',''):''};
+}
+/* both are asked; gaps in one are filled from the other. hata: a source could not be reached, so "not found" is not certain */
+async function isbnAra(n){
+  const s=await Promise.allSettled([googleAra(n),acikAra(n)]),[g,a]=s.map(x=>x.status==='fulfilled'?x.value:null),k=g||a;
+  if(!k)return{hata:s.some(x=>x.status==='rejected')};
+  const d=g&&a?a:{};
+  return{ad:baslikDuz(k.ad).slice(0,200),yazar:baslikDuz(k.yazar||d.yazar).slice(0,200),sayfa:k.sayfa||d.sayfa||0,kat:k.kat==='Diğer'?d.kat||k.kat:k.kat,kapak:k.kapak||d.kapak||''};
+}
+const kok=t=>norm(String(t||'').replace(/\([^)]*\)/g,'').split(/[:;]| - /)[0])||norm(t);
+const yazarUyar=(a,b)=>{const p=s=>String(s||'').split(/[\s,.;&]+/).map(norm).filter(x=>x.length>2),x=p(a),y=p(b);return !x.length||!y.length||x.some(w=>y.includes(w))};
+const rafta=k=>books.find(b=>norm(b.title)===norm(k.ad)&&yazarUyar(b.author,k.yazar))||books.find(b=>kok(b.title)===kok(k.ad)&&yazarUyar(b.author,k.yazar));
+async function kapakIndir(id,u){
+  if(!u)return false;
+  if(assets)try{const r=await fetch(u);if(r.ok){const c=await loadPhoto(await r.blob(),900);if(c.width<60||c.height<80)return false;const j=await new Promise(k=>c.toBlob(k,'image/jpeg',.86));if(j){await putCover(id,j);return true}}else return false}catch(e){}
+  try{const i=await imgOf(u);if(i.width<60||i.height<80)return false}catch(e){return false}   // this source lets pages show its picture but not copy it
+  const cur=books.find(x=>x.id===id);if(!cur||cur.cover)return false;await saveBook({...cur,cover:u,coverId:null});return true;
+}
+async function eksikYaz(l){
+  eksikler=l;renderEksik();
+  if(mode==='db')try{await db.doc(P+'meta/eksik').set({liste:l})}catch(e){toast('Eksikler listesi kaydedilemedi.')}
+}
+const eksikEkle=(isbn,ad,yazar)=>eksikYaz([...eksikler.filter(x=>x.isbn!==isbn),{isbn,ad:ad||'',yazar:yazar||'',t:Date.now()}]);
+const eksikSil=isbn=>eksikler.some(x=>x.isbn===isbn)?eksikYaz(eksikler.filter(x=>x.isbn!==isbn)):null;
+/* one ISBN from start to finish → {tip, yazi, id} */
+async function isbnIsle(n){
+  let v=books.find(b=>b.isbn===n);if(v)return{tip:'var',yazi:v.title,not:'Zaten rafında'};
+  const k=await isbnAra(n);
+  if(!k.ad){await eksikEkle(n);return{tip:'yok',yazi:n,not:k.hata?'Kaynağa ulaşılamadı, eksiklere yazıldı':'Adı bulunamadı, eksiklere yazıldı'}}
+  v=rafta(k);
+  if(v){
+    if(v.isbn)return{tip:'var',yazi:v.title,not:'Zaten rafında, başka baskısı',k};
+    await saveBook({...v,isbn:n,total:+v.total||k.sayfa||undefined});await eksikSil(n);
+    const kp=!v.cover&&await kapakIndir(v.id,k.kapak);return{tip:'var',yazi:v.title,not:kp?'Zaten rafında, kapağı eklendi':'Zaten rafında',k};
+  }
+  let id=idOf(k.ad,k.yazar);if(books.some(b=>b.id===id))id+=n.slice(-5);
+  await saveBook({id,title:k.ad,author:k.yazar,category:k.kat,status:'Okunacak',isbn:n,...(k.sayfa?{total:k.sayfa}:{}),added:Date.now()});
+  await eksikSil(n);await kapakIndir(id,k.kapak);
+  return{tip:'yeni',yazi:k.ad,not:k.yazar||'Yazarı bulunamadı',id};
+}
+let okuyucuP=null;
+function okuyucu(){
+  return okuyucuP||(okuyucuP=new Promise((ok,no)=>{const s=h('script',{src:'barkod/zbar.js',onload:ok,onerror:()=>no(new Error('okuyucu'))});document.head.append(s)})
+    .then(()=>{zbarWasm.setModuleArgs({locateFile:f=>'barkod/'+f});return zbarWasm.getInstance()}).catch(e=>{okuyucuP=null;throw e}));
+}
+const tara={acik:false,akis:null,tok:0,gorulen:new Map(),ses:null};
+function taraKapat(){tara.acik=false;taraDur();$('#sov').classList.remove('open');if(tara.ses){tara.ses.close().catch(()=>{});tara.ses=null}render();renderEksik()}
+function taraDur(){tara.tok++;if(tara.akis)for(const t of tara.akis.getTracks())t.stop();tara.akis=null;$('#sVid').srcObject=null;$('#sIsik').hidden=true}
+function bip(){try{const a=tara.ses,o=a.createOscillator(),g=a.createGain();o.frequency.value=1150;g.gain.value=.08;o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+.09)}catch(e){}if(navigator.vibrate)navigator.vibrate(60)}
+function taraYaz(t){$('#sMsg').textContent=t}
+async function taraAc(){
+  $('#sov').classList.add('open');$('#sList').replaceChildren();$('#sSay').textContent='';$('#sIsbn').value='';tara.acik=true;tara.gorulen.clear();
+  try{tara.ses=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
+  await taraBasla();
+}
+async function taraBasla(){
+  taraDur();const my=tara.tok,v=$('#sVid');taraYaz('Kamera açılıyor…');$('#sTekrar').hidden=true;
+  const dur=m=>{if(my!==tara.tok)return;taraDur();taraYaz(m);$('#sTekrar').hidden=false};
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return dur('Bu tarayıcıda kamera açılamıyor. Numarayı aşağıya yazabilirsin.');
+  let s;
+  try{s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}})}
+  catch(e){return dur(e&&e.name==='NotAllowedError'?'Kamera izni verilmedi. Yeniden deneyip izin ver ya da numarayı aşağıya yaz.':'Kamera açılamadı. Numarayı aşağıya yazabilirsin.')}
+  if(my!==tara.tok||!tara.acik){s.getTracks().forEach(t=>t.stop());return}
+  tara.akis=s;v.srcObject=s;v.play().catch(()=>{});
+  const tr=s.getVideoTracks()[0],c=tr.getCapabilities?tr.getCapabilities():{};
+  if(c.zoom&&c.zoom.max>=2)tr.applyConstraints({advanced:[{zoom:Math.max(2,c.zoom.min||1)}]}).catch(()=>{});   // lets the book stay far enough to be in focus
+  if(c.torch){let on=false;const b=$('#sIsik');b.hidden=false;b.setAttribute('aria-pressed','false');b.onclick=()=>{on=!on;b.setAttribute('aria-pressed',String(on));tr.applyConstraints({advanced:[{torch:on}]}).catch(()=>{})}}
+  tr.addEventListener('ended',()=>dur('Kamera durdu.'));
+  try{await okuyucu()}catch(e){return dur('Barkod okuyucu yüklenemedi. İnternetini kontrol et.')}
+  if(my!==tara.tok)return;
+  taraYaz('Arka kapaktaki barkodu çerçeveye getir, bir karış uzakta tut.');
+  const cv=document.createElement('canvas'),x=cv.getContext('2d',{willReadFrequently:true});let son='',k=1;
+  while(my===tara.tok){
+    if(v.videoWidth&&v.readyState>1){
+      const W=v.videoWidth,H=v.videoHeight,w=Math.round(Math.min(W*.86,H*1.2)),hh=Math.round(Math.min(H*.8,w*.6));k=k===1?1.5:1;cv.width=w*k;cv.height=hh*k;   // every other look is enlarged: small barcodes
+      x.drawImage(v,(W-w)/2,(H-hh)/2,w,hh,0,0,cv.width,cv.height);
+      try{
+        const r=(await zbarWasm.scanImageData(x.getImageData(0,0,cv.width,cv.height))).filter(q=>q.typeName==='ZBAR_EAN13').map(q=>q.decode());
+        if(my!==tara.tok)return;
+        const t=r.find(isbnDuz)||r[0]||'';
+        if(t&&t===son){if(isbnDuz(t))taraBuldu(isbnDuz(t));else taraYaz('Bu kitap numarası değil. 978 ile başlayan barkodu okut.')}   // the same number twice in a row: no misreads
+        if(t)son=t;
+      }catch(e){console.error(e)}
+    }
+    await new Promise(r=>setTimeout(r,110));
+  }
+}
+function taraBuldu(n){
+  const g=tara.gorulen.get(n);if(g&&(g.suruyor||Date.now()-g.t<6000)){g.t=Date.now();return}
+  if(g&&g.tip!=='yok'){if(Date.now()-g.t>6000)bip();g.t=Date.now();taraYaz('Bu kitabı az önce okuttun.');return}
+  const e={t:Date.now(),suruyor:true};tara.gorulen.set(n,e);bip();taraYaz('Okundu. Sıradaki kitaba geçebilirsin.');
+  if(g&&g.satir)g.satir.remove();
+  const r=e.satir=h('div',{class:'srow2',role:'status'},h('div',null,h('b',null,n),h('small',null,'Aranıyor…')));$('#sList').prepend(r);
+  tara.sira=(tara.sira||Promise.resolve()).then(()=>isbnIsle(n)).catch(async x=>{console.error(x);return{tip:'yok',yazi:n,not:'Eklenemedi, yeniden okut'}}).then(s=>{
+    e.suruyor=false;e.t=Date.now();e.tip=s.tip;
+    const d=h('div',null,h('b',null,s.yazi),h('small',null,(s.tip==='yeni'?'Eklendi · ':'')+s.not));
+    r.className='srow2 '+s.tip;r.replaceChildren(d);
+    if(s.tip==='yeni')r.append(h('button',{class:'ghost',onclick:async v=>{v.currentTarget.disabled=true;await delBook(s.id);r.remove();tara.gorulen.delete(n);say2()}},'Geri al'));
+    if(s.tip==='var'&&s.k)r.append(h('button',{class:'ghost',onclick:async v=>{v.currentTarget.remove();const b=books.find(q=>q.isbn===n);if(b){const{isbn,...y}=b;await saveBook(y)}await eksikEkle(n,s.k.ad,s.k.yazar);d.lastChild.textContent='Eksiklere yazıldı, adını orada düzelt'}},'Farklı kitap'));
+    say2();
+  });
+}
+function say2(){let y=0,k=0;for(const e of tara.gorulen.values()){if(e.tip==='yeni')y++;if(e.tip==='yok')k++}$('#sSay').textContent=y||k?`${y} eklendi${k?`, ${k} eksik`:''}`:''}
+$('#scan').addEventListener('click',taraAc);$('#scan2').addEventListener('click',taraAc);
+$('#sBitti').addEventListener('click',taraKapat);$('#sTekrar').addEventListener('click',taraBasla);
+$('#sForm').addEventListener('submit',e=>{e.preventDefault();const i=$('#sIsbn'),n=isbnDuz(i.value);if(!n){taraYaz('Bu numara geçerli değil. 978 ile başlayan 13 rakamı ya da eski kitaptaki 10 haneli ISBN’i yaz.');return}i.value='';i.blur();tara.gorulen.delete(n);taraBuldu(n)});
+document.addEventListener('visibilitychange',()=>{if(!tara.acik)return;if(document.hidden)taraDur();else taraBasla()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&tara.acik)taraKapat()});
+/* scans whose book no source knew */
+function renderEksik(){
+  const k=$('#eksik');k.hidden=!eksikler.length;if(k.hidden){k.replaceChildren();return}
+  const hep=h('button',{class:'ghost',onclick:async()=>{hep.disabled=true;let y=0;for(const x of [...eksikler].filter(x=>!x.ad)){hep.textContent='Aranıyor…';try{if((await isbnIsle(x.isbn)).tip!=='yok')y++}catch(e){}}renderEksik();toast(y?`${y} kitap bulundu.`:'Yeni bulunan olmadı.')}},'Yeniden ara');
+  k.replaceChildren(h('h3',null,`Adı eksik ${eksikler.length} kitap`),h('p',null,'Barkodu okundu ama adı bulunamadı. Adını yazınca rafına eklenir.'),
+    h('div',null,eksikler.map(x=>h('div',{class:'srow2'},h('div',null,h('b',null,x.ad||x.isbn),x.ad?h('small',null,x.isbn):null),
+      h('button',{class:'btn',onclick:()=>elleEkle(x)},'Adını yaz'),h('button',{class:'ghost','aria-label':(x.ad||x.isbn)+' listeden sil',onclick:()=>eksikSil(x.isbn)},'Sil')))),
+    eksikler.some(x=>!x.ad)?h('div',{class:'listen'},hep):null);
+}
+function googleKutu(){
+  const var_=!!gAnahtar(),i=h('input',{type:'text',placeholder:'AIza…','aria-label':'Google Books anahtarı',autocomplete:'off',autocapitalize:'off',spellcheck:'false',style:'width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--bg);color:var(--ink);margin-bottom:12px'}),m=h('p',{class:'sn',role:'status'});
+  const yaz=v=>{try{v?localStorage.setItem('bunko.google',v):localStorage.removeItem('bunko.google')}catch(e){}i.blur();i.value='';renderAyar()};
+  const b=h('button',{class:'btn',onclick:async()=>{const v=i.value.trim();if(!v)return;b.disabled=true;m.textContent='Deneniyor…';
+    try{await jsonAl('https://www.googleapis.com/books/v1/volumes?q=isbn:9780140328721&key='+encodeURIComponent(v));yaz(v);toast('Google Books açıldı.')}catch(e){b.disabled=false;m.textContent='Bu anahtar çalışmadı. Books API açık mı, anahtar tam mı kontrol et.'}}},'Kaydet');
+  return h('div',{class:'pbox',id:'gBox'},h('h3',null,'Barkod kaynakları'),h('p',null,var_?'Open Library ve Google Books’ta aranıyor. Anahtar yalnızca bu cihazda durur.':'Şimdilik yalnızca Open Library’de aranıyor. Ücretsiz bir Google Books anahtarı eklersen daha çok kitap bulunabilir. Anahtar yalnızca bu cihazda durur.'),
+    var_?h('div',{class:'listen'},h('button',{class:'ghost',onclick:()=>yaz('')},'Anahtarı kaldır')):[i,m,h('div',{class:'listen'},b)]);
+}
+
 /* ===== Settings: backup, restore, link to the Claude version ===== */
 const CLAUDE_URL='https://claude.ai/artifact/Xh5Gr3LWw7McCqJ3Qd4fnG';
 const kurulu=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
@@ -2277,12 +2460,13 @@ function esKutu(){
 }
 ES.dinle(()=>{for(const e of document.querySelectorAll('#esBox')){if(e.contains(document.activeElement)&&!ES.durum().acik)continue;e.replaceWith(esKutu())}});
 function renderAyar(){
+  const gi=document.querySelector('#gBox input');if(gi&&(gi===document.activeElement||gi.value))return;
   const n=BunkoDB.count();let son=0;try{son=+localStorage.getItem('litera.yedek')||0}catch(e){}
   $('#ayarBody').replaceChildren(h('h2',null,'Ayarlar'),...(books.length||ES.durum().acik?[esKutu()]:[]),
     h('div',{class:'pbox'},h('h3',null,'Yedek'),h('p',null,`Bu cihazda ${n.kitap} kitap ve ${n.kapak} kapak var. ${ES.durum().acik?'Eşitleme açık, yine de ara sıra yedek al.':'Kayıtlar yalnızca bu cihazda durur; ara sıra yedek al.'}`),
       h('p',{class:'sn'},son?'Son yedek: '+new Date(son).toLocaleDateString('tr-TR'):'Bu cihazdan henüz yedek almadın.'),
       h('div',{class:'listen'},h('button',{class:'btn',onclick:yedekAl,disabled:!n.kitap},'Yedek al'),h('button',{class:'ghost',onclick:yedekSec},'Yedek yükle'))),
-    h('div',{class:'pbox'},h('h3',null,'Yapay zekâ özellikleri'),h('p',null,'Yeni özet, sohbet ve plan Claude’daki Bunko’da hazırlanır. Orada yaptıkların buraya kendiliğinden gelmez.'),claudeLink('Claude’daki Bunko’yu aç')),h('p',{class:'sn',id:'surum'},'Sürüm '+SURUM+' · Güncellemeler kendiliğinden gelir'));
+    h('div',{class:'pbox'},h('h3',null,'Yapay zekâ özellikleri'),h('p',null,'Yeni özet, sohbet ve plan Claude’daki Bunko’da hazırlanır. Orada yaptıkların buraya kendiliğinden gelmez.'),claudeLink('Claude’daki Bunko’yu aç')),googleKutu(),h('p',{class:'sn',id:'surum'},'Sürüm '+SURUM+' · Güncellemeler kendiliğinden gelir'));
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const k=$('#kur');k.hidden=books.length>0||mode==='loading';
   if(!k.hidden)k.replaceChildren(ios&&!kurulu?h('div',{class:'pbox'},h('h3',null,'Önce ana ekrana ekle'),h('p',null,'Safari’de Paylaş simgesine, sonra “Ana Ekrana Ekle”ye dokun. Yedeğini ana ekrandaki Bunko’yu açtıktan sonra yükle; Safari’de yüklersen oraya geçmez.')):
@@ -2290,7 +2474,7 @@ function renderAyar(){
 }
 if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* Must equal the number in sw.js; raise both with every update */
-const SURUM=7;
+const SURUM=8;
 /* New version: looked for at every opening and return. It reloads by itself, but never over a reading session, an open sheet, a half-filled form or a touch. */
 {
   let bak=0,dok=0,yeni='';
