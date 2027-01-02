@@ -1,0 +1,2 @@
+Barkod okuyucu: @undecaf/zbar-wasm 0.11.0 (ZBar), degistirilmeden.
+Lisans: LGPL-2.1+ (LICENSE). Kaynak: https://github.com/undecaf/zbar-wasm
